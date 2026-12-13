@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const { v4: uuidv4 } = require("uuid");
 
 const User = require("./auth.model");
+const Doctor = require("../doctors/doctor.model");
 const { signAccessToken, signRefreshToken, verifyRefreshToken } = require("../../utils/jwt");
 const blacklist = require("../../utils/tokenBlacklist");
 const { adminEmail, adminPassword } = require("../../config/env");
@@ -36,12 +37,20 @@ async function register({ name, email, password, role, phone }) {
   const isDoctor = role === "doctor";
   const user = await User.create({
     name,
-    email:      email.toLowerCase(),
+    email: email.toLowerCase(),
     password,
     role,
-    phone:      phone || "",
+    phone: phone || "",
     isApproved: isDoctor ? false : true,
   });
+
+  if (isDoctor) {
+    await Doctor.create({
+      userId: user._id,
+      isApproved: false,
+      isRejected: false,
+    });
+  }
 
   const payload = { id: user._id.toString(), role: user.role, email: user.email };
   const { accessToken, refreshToken } = issueTokens(payload);
@@ -50,22 +59,29 @@ async function register({ name, email, password, role, phone }) {
 }
 
 async function login({ email, password }) {
-  // Admin fast-path
-  if (adminEmail && adminPassword && email === adminEmail) {
-    const ok = await bcrypt.compare(password, adminPassword);
-    if (!ok) { const e = new Error("Invalid credentials"); e.status = 401; throw e; }
+  const lower = email.toLowerCase();
 
+  // Admin fast-path
+  if (lower === adminEmail.toLowerCase() && password === adminPassword) {
     const payload = { id: "admin", role: "admin", email: adminEmail };
     const { accessToken, refreshToken } = issueTokens(payload);
-    const user = { id: "admin", name: "Admin", email: adminEmail, role: "admin", isApproved: true };
-    return { accessToken, refreshToken, token: accessToken, user };
+    return {
+      accessToken,
+      refreshToken,
+      token: accessToken,
+      user: { id: "admin", name: "Admin", email: adminEmail, role: "admin", isApproved: true },
+    };
   }
 
-  const user = await User.findOne({ email: email.toLowerCase() }).select("+password");
-  if (!user) { const e = new Error("Invalid credentials"); e.status = 401; throw e; }
+  const user = await User.findOne({ email: lower });
+  if (!user) {
+    const e = new Error("Invalid email or password"); e.status = 401; throw e;
+  }
 
-  const ok = await user.comparePassword(password);
-  if (!ok)  { const e = new Error("Invalid credentials"); e.status = 401; throw e; }
+  const ok = await bcrypt.compare(password, user.password);
+  if (!ok) {
+    const e = new Error("Invalid email or password"); e.status = 401; throw e;
+  }
 
   // Block unapproved doctors from logging in
   if (user.role === "doctor" && !user.isApproved) {
@@ -95,7 +111,7 @@ async function refresh(refreshToken) {
     const e = new Error("Refresh token has been revoked"); e.status = 401; throw e;
   }
 
-  // Blacklist the old refresh token (rotation — one-time use)
+  // Blacklist the old refresh token (rotation - one-time use)
   await blacklist.add(payload.jti);
 
   const { jti: _jti, iat: _iat, exp: _exp, ...clean } = payload;
@@ -109,7 +125,7 @@ async function logout(refreshToken) {
     const payload = verifyRefreshToken(refreshToken);
     if (payload.jti) await blacklist.add(payload.jti);
   } catch {
-    // Token already expired — nothing to do
+    // Token already expired - nothing to do
   }
 }
 

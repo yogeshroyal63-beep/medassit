@@ -7,49 +7,68 @@ const { signAccessToken, signRefreshToken, verifyRefreshToken } = require("../..
 const blacklist = require("../../utils/tokenBlacklist");
 const { adminEmail, adminPassword } = require("../../config/env");
 
+function normalizeEmail(email) {
+  return typeof email === "string" ? email.trim().toLowerCase() : "";
+}
+
+function createHttpError(message, status) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
 /** Build the public user object returned in every auth response. */
 function publicUser(user) {
   return {
-    id:         user._id ? user._id.toString() : user.id,
-    name:       user.name,
-    email:      user.email,
-    role:       user.role,
+    id: user._id ? user._id.toString() : user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
     isApproved: user.isApproved,
   };
 }
 
 /** Issue a matched access + refresh token pair. */
 function issueTokens(payload) {
-  const jti          = uuidv4();
-  const accessToken  = signAccessToken(payload);
+  const jti = uuidv4();
+  const accessToken = signAccessToken(payload);
   const refreshToken = signRefreshToken({ ...payload, jti });
   return { accessToken, refreshToken };
 }
 
 async function register({ name, email, password, role, phone }) {
-  const exists = await User.findOne({ email: email.toLowerCase() });
-  if (exists) {
-    const err = new Error("Email already in use");
-    err.status = 409;
-    throw err;
+  const normalizedEmail = normalizeEmail(email);
+  if (!name || !normalizedEmail || !password) {
+    throw createHttpError("Name, email, and password are required", 400);
   }
 
-  const isDoctor = role === "doctor";
+  const normalizedRole = role || "patient";
+  const exists = await User.findOne({ email: normalizedEmail });
+  if (exists) {
+    throw createHttpError("Email already in use", 409);
+  }
+
+  const isDoctor = normalizedRole === "doctor";
   const user = await User.create({
-    name,
-    email: email.toLowerCase(),
+    name: typeof name === "string" ? name.trim() : name,
+    email: normalizedEmail,
     password,
-    role,
+    role: normalizedRole,
     phone: phone || "",
     isApproved: isDoctor ? false : true,
   });
 
   if (isDoctor) {
-    await Doctor.create({
-      userId: user._id,
-      isApproved: false,
-      isRejected: false,
-    });
+    try {
+      await Doctor.create({
+        userId: user._id,
+        isApproved: false,
+        isRejected: false,
+      });
+    } catch (err) {
+      await User.findByIdAndDelete(user._id).catch(() => {});
+      throw err;
+    }
   }
 
   const payload = { id: user._id.toString(), role: user.role, email: user.email };
@@ -59,35 +78,53 @@ async function register({ name, email, password, role, phone }) {
 }
 
 async function login({ email, password }) {
-  const lower = email.toLowerCase();
+  const lower = normalizeEmail(email);
+  if (!lower || typeof password !== "string" || !password) {
+    throw createHttpError("Email and password are required", 400);
+  }
 
-  // Admin fast-path
-  if (lower === adminEmail.toLowerCase() && password === adminPassword) {
-    const payload = { id: "admin", role: "admin", email: adminEmail };
+  // Admin fast-path (guarded against missing env config)
+  if (
+    typeof adminEmail === "string" &&
+    adminEmail.trim() !== "" &&
+    typeof adminPassword === "string" &&
+    adminPassword !== "" &&
+    lower === adminEmail.trim().toLowerCase() &&
+    password === adminPassword
+  ) {
+    const cleanAdminEmail = adminEmail.trim();
+    const payload = { id: "admin", role: "admin", email: cleanAdminEmail };
     const { accessToken, refreshToken } = issueTokens(payload);
     return {
       accessToken,
       refreshToken,
       token: accessToken,
-      user: { id: "admin", name: "Admin", email: adminEmail, role: "admin", isApproved: true },
+      user: {
+        id: "admin",
+        name: "Admin",
+        email: cleanAdminEmail,
+        role: "admin",
+        isApproved: true,
+      },
     };
   }
 
   const user = await User.findOne({ email: lower });
-  if (!user) {
-    const e = new Error("Invalid email or password"); e.status = 401; throw e;
+  if (!user || !user.password) {
+    throw createHttpError("Invalid email or password", 401);
   }
 
   const ok = await bcrypt.compare(password, user.password);
   if (!ok) {
-    const e = new Error("Invalid email or password"); e.status = 401; throw e;
+    throw createHttpError("Invalid email or password", 401);
   }
 
   // Block unapproved doctors from logging in
   if (user.role === "doctor" && !user.isApproved) {
-    const e = new Error("Your account is pending admin approval. You will be notified once approved.");
-    e.status = 403;
-    throw e;
+    throw createHttpError(
+      "Your account is pending admin approval. You will be notified once approved.",
+      403
+    );
   }
 
   const payload = { id: user._id.toString(), role: user.role, email: user.email };
@@ -98,17 +135,17 @@ async function login({ email, password }) {
 
 async function refresh(refreshToken) {
   if (!refreshToken) {
-    const e = new Error("Refresh token required"); e.status = 400; throw e;
+    throw createHttpError("Refresh token required", 400);
   }
   let payload;
   try {
     payload = verifyRefreshToken(refreshToken);
   } catch {
-    const e = new Error("Invalid or expired refresh token"); e.status = 401; throw e;
+    throw createHttpError("Invalid or expired refresh token", 401);
   }
 
   if (await blacklist.has(payload.jti)) {
-    const e = new Error("Refresh token has been revoked"); e.status = 401; throw e;
+    throw createHttpError("Refresh token has been revoked", 401);
   }
 
   // Blacklist the old refresh token (rotation - one-time use)
@@ -134,7 +171,9 @@ async function me(userId) {
     return { id: "admin", name: "Admin", email: adminEmail, role: "admin", isApproved: true };
   }
   const user = await User.findById(userId);
-  if (!user) { const e = new Error("User not found"); e.status = 404; throw e; }
+  if (!user) {
+    throw createHttpError("User not found", 404);
+  }
   return publicUser(user);
 }
 

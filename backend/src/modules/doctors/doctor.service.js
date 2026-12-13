@@ -62,7 +62,7 @@ async function getById(id) {
 
 async function registerDoctor(user, body, files) {
   const exists = await Doctor.findOne({ userId: user.id });
-  if (exists) {
+  if (exists && exists.licenseNumber) {
     const err = new Error("Doctor registration already submitted");
     err.status = 409;
     throw err;
@@ -93,8 +93,7 @@ async function registerDoctor(user, body, files) {
     throw err;
   }
 
-  const doc = await Doctor.create({
-    userId: user.id,
+  const doctorData = {
     licenseNumber: body.licenseNumber,
     specialization: body.specialization,
     experience: Number(body.experience),
@@ -104,7 +103,15 @@ async function registerDoctor(user, body, files) {
     idFileUrl: `/uploads/${idFile.filename}`,
     isApproved: false,
     isRejected: false,
-  });
+    rejectionReason: "",
+  };
+
+  const doc = exists
+    ? await Doctor.findByIdAndUpdate(exists._id, doctorData, { new: true })
+    : await Doctor.create({
+        userId: user.id,
+        ...doctorData,
+      });
 
   await User.findByIdAndUpdate(user.id, { role: "doctor", isApproved: false });
   return doc;

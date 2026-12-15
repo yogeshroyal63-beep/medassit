@@ -14,6 +14,11 @@ const RoleGuard = ({ children, role }) => {
     return <Navigate to="/access-denied" replace />;
   }
 
+  // Doctors must be approved by an admin before they can use the doctor area
+  if (role === "doctor" && user.isApproved === false) {
+    return <Navigate to="/doctor/pending" replace />;
+  }
+
   return children;
 };
 

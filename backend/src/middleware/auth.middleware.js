@@ -1,6 +1,10 @@
 const { verifyToken } = require("../utils/jwt");
 const User = require("../modules/auth/auth.model");
 
+// Routes an unapproved doctor may still use: auth endpoints (me/refresh/logout),
+// their own profile status, and submitting verification documents.
+const UNAPPROVED_DOCTOR_ALLOWED = [/\/auth\//, /\/doctors\/me\/?$/, /\/doctors\/register\/?$/];
+
 module.exports = async function authMiddleware(req, _res, next) {
   const header = req.headers.authorization || "";
   const [, token] = header.split(" ");
@@ -15,9 +19,21 @@ module.exports = async function authMiddleware(req, _res, next) {
 
     // Check if the token was issued before the user changed their password.
     // If so, reject the token so all old sessions are invalidated immediately.
-    if (payload.id && payload.id !== "admin" && payload.iat) {
-      const dbUser = await User.findById(payload.id).select("passwordChangedAt").lean();
+    if (payload.id && payload.id !== "admin") {
+      const dbUser = await User.findById(payload.id).select("passwordChangedAt role isApproved").lean();
+
+      // Doctors must be approved by an admin before using the app.
+      if (dbUser && dbUser.role === "doctor" && dbUser.isApproved === false) {
+        const url = (req.originalUrl || "").split("?")[0];
+        if (!UNAPPROVED_DOCTOR_ALLOWED.some((re) => re.test(url))) {
+          const err = new Error("Your doctor account is pending admin approval");
+          err.status = 403;
+          return next(err);
+        }
+      }
+
       if (
+        payload.iat &&
         dbUser &&
         dbUser.passwordChangedAt &&
         payload.iat * 1000 < new Date(dbUser.passwordChangedAt).getTime()

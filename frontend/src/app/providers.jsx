@@ -43,6 +43,12 @@ export function Providers({ children }) {
     if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
   };
 
+  /** Refresh the stored user (e.g. after an admin approves a doctor) */
+  const updateUser = (nextUser) => {
+    setUser(nextUser);
+    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+  };
+
   /** Clears state AND tells the backend to blacklist the refresh token */
   const logout = async () => {
     const rt = refreshTokenRef.current || localStorage.getItem(REFRESH_KEY);
@@ -69,7 +75,7 @@ export function Providers({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, token, loading, login, logout, refreshTokenRef, updateAccessToken }),
+    () => ({ user, token, loading, login, logout, updateUser, refreshTokenRef, updateAccessToken }),
     [user, token, loading]
   );
 

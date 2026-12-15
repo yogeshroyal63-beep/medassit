@@ -5,6 +5,7 @@ import Login              from "../features/auth/pages/Login.jsx";
 import Signup             from "../features/auth/pages/Signup.jsx";
 import RoleSelection      from "../features/auth/pages/RoleSelection.jsx";
 import DoctorVerification from "../features/auth/pages/DoctorVerification.jsx";
+import DoctorPending from "../features/auth/pages/DoctorPending.jsx";
 import MedicalProfile     from "../features/auth/pages/MedicalProfile.jsx";
 import Auth0Callback      from "../features/auth/pages/Auth0Callback.jsx";
 
@@ -61,7 +62,9 @@ const HomeRedirect = () => {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
   if (user.role === "admin")  return <Navigate to="/admin/dashboard" replace />;
-  if (user.role === "doctor") return <Navigate to="/doctor/dashboard" replace />;
+  if (user.role === "doctor") {
+    return <Navigate to={user.isApproved === false ? "/doctor/pending" : "/doctor/dashboard"} replace />;
+  }
   return <Navigate to="/patient/dashboard" replace />;
 };
 
@@ -115,7 +118,7 @@ const AppRoutes = () => {
 
       {/* Auth flows — protected but no role guard */}
       <Route path="/doctor-verification" element={<ProtectedRoute><DoctorVerification /></ProtectedRoute>} />
-      <Route path="/doctor/pending"      element={<ProtectedRoute><DoctorVerification /></ProtectedRoute>} />
+      <Route path="/doctor/pending"      element={<ProtectedRoute><DoctorPending /></ProtectedRoute>} />
       <Route path="/medical-profile"     element={<ProtectedRoute><MedicalProfile /></ProtectedRoute>} />
 
       {/* Utility */}

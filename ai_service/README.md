@@ -80,9 +80,6 @@ medassist-ai/
 │   ├── spell_corrector.py   # Typo correction
 │   ├── input_validator.py   # Input sanitization
 │   └── logging_system.py    # Prediction logging
-├── training/
-│   └── train_bert.py        # BERT fine-tuning script
-├── generate_dataset.py      # Dataset generation script
 ├── test_model.py            # Model testing
 ├── test_triage.py           # Triage engine testing
 └── requirements.txt
@@ -105,19 +102,17 @@ cd medassist-ai
 pip install -r requirements.txt
 ```
 
-### 3. Download the trained model
+### 3. The model
 
-The model weights are too large for GitHub. Download them from the link below and place the `saved_model/` folder in the project root.
+No download is needed. The service loads the fine-tuned model from the Hugging Face Hub when the container starts (or on first use):
 
-> 📦 **[Download saved_model from Google Drive](#)** ← *(replace with your link)*
-
-Your folder structure should look like:
+```bash
+export HF_MODEL_ID=saiyogesh/medassist-bert   # default; set this to switch models
+export HF_TOKEN=...                           # only if the model repo is private
 ```
-medassist-ai/
-└── saved_model/
-    ├── final_model/
-    └── label_encoder.pkl
-```
+
+If the model cannot be loaded, the service stays up and answers with a rule-based fallback.
+Training and evaluation run on Kaggle: see `../ml/README.md`.
 
 ### 4. Run the API
 
@@ -194,11 +189,12 @@ Swagger docs at: `http://localhost:8000/docs`
 
 ## 🧠 Model Details
 
-- **Base model:** `bert-base-uncased`
-- **Task:** Multi-class sequence classification
-- **Fine-tuned on:** Custom generated medical symptom dataset
+- **Base model:** `monologg/biobert_v1.1_pubmed` (BioBERT)
+- **Task:** Multi-class sequence classification (65 conditions)
+- **Fine-tuned on:** Synthetic symptom descriptions generated from symptom lists and sentence templates (no real patient data)
 - **Input:** Plain text symptom description (max 128 tokens)
 - **Output:** Top-3 condition predictions with confidence scores
+- **Evaluation (Kaggle run, `../ml/results/`):** 94.8% accuracy (macro-F1 0.947, top-3 98.8%) on held-out symptom combinations, mean of 3 seeds. On 900 independent natural-language sentences accuracy is much lower (26.5% for BioBERT), so treat this as an educational demo, not a clinical tool.
 
 ---
 
@@ -214,19 +210,3 @@ This engine is designed to be consumed by a React + Node.js frontend. CORS is pr
 ## ⚠️ Disclaimer
 
 This system is intended for **educational and research purposes only**. It does not replace professional medical diagnosis or advice. Always consult a qualified healthcare provider for medical decisions.
-#   m e d a s s i s t - a i  
- 
-## Bug #3 — BERT Model Missing (IMPORTANT)
-
-The AI service expects a fine-tuned BioBERT model at `saved_model/final_model/`.
-This directory is absent from the submission — only `label_encoder.pkl` is present.
-
-**To fix before deployment:**
-```bash
-cd ai_service
-python training/train_bert.py
-```
-This will generate `saved_model/final_model/` with the trained model weights.
-
-Until the model is present, the predictor falls back to a keyword-based rule engine.
-The fallback is clearly labelled in `model/predictor.py` as `_fallback_predictions()`.

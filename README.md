@@ -41,7 +41,7 @@ cp .env.example .env   # fill in values
 npm run dev
 ```
 
-**AI Service** — train the BERT model first (see `ai_service/README.md`), then:
+**AI Service** — the model loads from Hugging Face automatically (set HF_MODEL_ID / HF_TOKEN if needed), then:
 ```bash
 cd ai_service
 pip install -r requirements.txt

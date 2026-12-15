@@ -16,7 +16,7 @@ async function stats() {
 }
 
 async function pendingDoctors() {
-  return Doctor.find({ isApproved: false, isRejected: false }).populate("userId", "name email isApproved role");
+  return Doctor.find({ isApproved: false, isRejected: false, licenseNumber: { $type: "string" } }).populate("userId", "name email isApproved role");
 }
 
 async function approveDoctor(id) {
@@ -24,6 +24,11 @@ async function approveDoctor(id) {
   if (!doc) {
     const err = new Error("Doctor not found");
     err.status = 404;
+    throw err;
+  }
+  if (!doc.licenseNumber) {
+    const err = new Error("Doctor has not submitted verification documents yet");
+    err.status = 400;
     throw err;
   }
   doc.isApproved = true;

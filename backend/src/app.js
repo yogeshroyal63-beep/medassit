@@ -61,7 +61,7 @@ const v1 = express.Router();
 
 // Auth routes — tight rate limiter (10 req / 15 min)
 v1.use("/auth/auth0", authLimiter, auth0Routes); // Auth0 exchange — must be BEFORE /auth
-v1.use("/auth",       authLimiter, authRoutes);
+v1.use("/auth",       authRoutes); // authLimiter is applied per-route (login/register only)
 
 // Feature routes — general rate limiter
 v1.use("/users",        apiLimiter, userRoutes);

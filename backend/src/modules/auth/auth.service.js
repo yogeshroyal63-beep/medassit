@@ -36,6 +36,14 @@ function issueTokens(payload) {
   return { accessToken, refreshToken };
 }
 
+/** ADMIN_PASSWORD may be a bcrypt hash (documented) or, for legacy setups, plain text. */
+async function adminPasswordMatches(password) {
+  if (adminPassword.startsWith("$2")) {
+    return bcrypt.compare(password, adminPassword);
+  }
+  return password === adminPassword;
+}
+
 async function register({ name, email, password, role, phone }) {
   const normalizedEmail = normalizeEmail(email);
   if (!name || !normalizedEmail || !password) {
@@ -90,7 +98,7 @@ async function login({ email, password }) {
     typeof adminPassword === "string" &&
     adminPassword !== "" &&
     lower === adminEmail.trim().toLowerCase() &&
-    password === adminPassword
+    (await adminPasswordMatches(password))
   ) {
     const cleanAdminEmail = adminEmail.trim();
     const payload = { id: "admin", role: "admin", email: cleanAdminEmail };
@@ -109,7 +117,7 @@ async function login({ email, password }) {
     };
   }
 
-  const user = await User.findOne({ email: lower });
+  const user = await User.findOne({ email: lower }).select("+password");
   if (!user || !user.password) {
     throw createHttpError("Invalid email or password", 401);
   }

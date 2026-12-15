@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const doctorSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, unique: true },
-    licenseNumber: { type: String, unique: true, sparse: true },
+    licenseNumber: { type: String },
     specialization: { type: String, default: "" },
     experience: { type: Number, default: 0 },
     hospital: { type: String, default: "" },
@@ -20,6 +20,13 @@ const doctorSchema = new mongoose.Schema(
     consultationFee: { type: Number, default: 0 },
   },
   { timestamps: true }
+);
+
+// Unique only when a license number has actually been submitted, so many
+// pending doctors (no license yet) can coexist.
+doctorSchema.index(
+  { licenseNumber: 1 },
+  { unique: true, partialFilterExpression: { licenseNumber: { $type: "string" } } }
 );
 
 module.exports = mongoose.model("Doctor", doctorSchema);

@@ -23,6 +23,7 @@ const helmetMiddleware = helmet({
     },
   },
   crossOriginEmbedderPolicy: false, // Relax for API-only usage
+  crossOriginResourcePolicy: { policy: "cross-origin" }, // frontend is on a different origin
 });
 
 const mongoSanitizeMiddleware = mongoSanitize({

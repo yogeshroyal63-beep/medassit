@@ -1,5 +1,5 @@
 import React, { createContext, useEffect, useMemo, useRef, useState } from "react";
-import axios from "axios";
+import { authService } from "../features/auth/auth.service";
 import { registerTokenUpdater } from "../shared/utils/api";
 
 const TOKEN_KEY   = "medassist_token";
@@ -47,7 +47,7 @@ export function Providers({ children }) {
   const logout = async () => {
     const rt = refreshTokenRef.current || localStorage.getItem(REFRESH_KEY);
     if (rt) {
-      axios.post("/api/v1/auth/logout", { refreshToken: rt }).catch(() => null);
+      authService.logout(rt).catch(() => null);
     }
     setUser(null);
     setToken(null);

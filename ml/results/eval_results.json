@@ -1,0 +1,156 @@
+{
+  "metrics": {
+    "evaluated_on": "2026-11-09",
+    "n_classes": 65,
+    "model": "BioBERT",
+    "hf_base_model": "monologg/biobert_v1.1_pubmed",
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "splits": [
+      {
+        "name": "Random split (symptom sets can repeat; BioBERT, 1 run)",
+        "accuracy": 0.962289156626506,
+        "macro_f1": 0.9626267514977495,
+        "top3": 0.9924096385542168,
+        "n": 8300
+      },
+      {
+        "name": "Held-out symptom combinations (BioBERT, mean of 3 seeds)",
+        "accuracy": 0.9475820895522388,
+        "macro_f1": 0.9469511177576533,
+        "top3": 0.9883383084577114,
+        "n": 8375
+      },
+      {
+        "name": "Independent text set, Symptom2Disease (BioBERT, mean of 3 seeds)",
+        "accuracy": 0.26481481481481484,
+        "macro_f1": 0.3202266641542144,
+        "top3": 0.47000000000000003,
+        "n": 900
+      }
+    ],
+    "baselines": [
+      {
+        "name": "TF-IDF + Logistic Regression (held-out combinations)",
+        "accuracy": 0.9472238805970149,
+        "macro_f1": 0.9463537780825794
+      },
+      {
+        "name": "DistilBERT (held-out combinations, mean of 3 seeds)",
+        "accuracy": 0.9459900497512438,
+        "macro_f1": 0.9450291894944945
+      },
+      {
+        "name": "PubMedBERT (held-out combinations, mean of 3 seeds)",
+        "accuracy": 0.9461094527363184,
+        "macro_f1": 0.9454263866244937
+      }
+    ],
+    "calibration": {
+      "ece": 0.027713981164035558,
+      "selective": [
+        {
+          "coverage": 1.0,
+          "accuracy": 0.9475820895522388
+        },
+        {
+          "coverage": 0.9,
+          "accuracy": 0.9925709737330857
+        },
+        {
+          "coverage": 0.8,
+          "accuracy": 0.9985074626865672
+        },
+        {
+          "coverage": 0.7,
+          "accuracy": 0.9994882292732856
+        }
+      ]
+    },
+    "emergency_rules": {
+      "recall": 0.6,
+      "precision": 1.0,
+      "n_pos": 25,
+      "n_neg": 25
+    },
+    "latency_ms": {
+      "cpu": 58.128481000039756,
+      "gpu": 7.723408500169171
+    }
+  },
+  "best": {
+    "model": "BioBERT",
+    "seed": 1,
+    "hf_id": "monologg/biobert_v1.1_pubmed",
+    "val_f1": 0.9578228119242999
+  },
+  "random_split_test_overlap": 0.9473493975903614,
+  "confusions": [
+    {
+      "true": "CommonCold",
+      "predicted": "Allergy",
+      "count": 18
+    },
+    {
+      "true": "Pancreatitis",
+      "predicted": "GallstoneAttack",
+      "count": 14
+    },
+    {
+      "true": "Pancreatitis",
+      "predicted": "Gastritis",
+      "count": 14
+    },
+    {
+      "true": "Flu",
+      "predicted": "ViralFever",
+      "count": 13
+    },
+    {
+      "true": "Bronchitis",
+      "predicted": "AcuteRenalFailure",
+      "count": 13
+    },
+    {
+      "true": "Gastritis",
+      "predicted": "Appendicitis",
+      "count": 13
+    },
+    {
+      "true": "Conjunctivitis",
+      "predicted": "PinkEye",
+      "count": 11
+    },
+    {
+      "true": "PanicAttack",
+      "predicted": "Hypertension",
+      "count": 11
+    },
+    {
+      "true": "ViralFever",
+      "predicted": "Typhoid",
+      "count": 10
+    },
+    {
+      "true": "DiabetesSymptoms",
+      "predicted": "DiabeticKetoacidosis",
+      "count": 10
+    }
+  ],
+  "emergency_missed": [
+    "my father is clutching his chest and sweating badly",
+    "bleeding heavily and it will not stop",
+    "my tongue and throat are swelling after eating peanuts",
+    "my baby is turning blue",
+    "terrible abdominal pain and my belly is rock hard",
+    "i swallowed a lot of pills and feel very drowsy",
+    "i am coughing up blood",
+    "sudden loss of vision in one eye",
+    "my speech is slurred and my face is drooping",
+    "he has a very high fever and is confused"
+  ],
+  "emergency_false_alarms": []
+}

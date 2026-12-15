@@ -2,12 +2,14 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Heart, User, Mail, Phone, Lock } from "lucide-react";
 import { authService } from "../auth.service";
+import { useAuth } from "../../../shared/hooks/useAuth";
 import { validateSignup } from "../auth.validation";
 import toast from "react-hot-toast";
 
 const Signup = () => {
   const navigate    = useNavigate();
   const location    = useLocation();
+  const { login }   = useAuth();
   const defaultRole = (location.state?.role || "patient").toLowerCase();
 
   const [showPassword,        setShowPassword]        = useState(false);
@@ -45,12 +47,20 @@ const Signup = () => {
 
     setLoading(true);
     try {
-      await authService.register({
+      const data = await authService.register({
         name: form.name, email: form.email, phone: form.phone,
         role: form.role, password: form.password,
       });
-      toast.success("Account created! Please sign in.");
-      navigate("/login");
+      if (form.role === "doctor") {
+        // Doctors cannot sign in until approved, so keep the session from
+        // registration and send them straight to document verification.
+        login(data);
+        toast.success("Account created! Please submit your verification documents.");
+        navigate("/doctor-verification");
+      } else {
+        toast.success("Account created! Please sign in.");
+        navigate("/login");
+      }
     } catch (err) {
       toast.error(err.response?.data?.message || "Signup failed. Please try again.");
     } finally {

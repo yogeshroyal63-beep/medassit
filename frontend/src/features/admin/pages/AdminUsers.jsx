@@ -12,7 +12,8 @@ const AdminUsers = () => {
 
   useEffect(() => {
     api.get("/admin/users")
-      .then(r => setUsers(Array.isArray(r.data) ? r.data : []))
+      // /admin/users is paginated: { data, total, page, limit }
+      .then(r => setUsers(Array.isArray(r.data?.data) ? r.data.data : Array.isArray(r.data) ? r.data : []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);

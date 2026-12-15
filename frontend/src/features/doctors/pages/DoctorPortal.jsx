@@ -53,7 +53,9 @@ const DoctorPortal = () => {
         api.get("/doctors/me"),
       ]);
 
-      const allAppts = apptRes.status === "fulfilled" ? apptRes.value.data : [];
+      // /appointments/my is paginated: { data, total, page, limit }
+      const apptBody = apptRes.status === "fulfilled" ? apptRes.value.data : null;
+      const allAppts = Array.isArray(apptBody?.data) ? apptBody.data : Array.isArray(apptBody) ? apptBody : [];
       const fee      = profileRes.status === "fulfilled"
         ? (profileRes.value.data?.consultationFee ?? 500)
         : 500;

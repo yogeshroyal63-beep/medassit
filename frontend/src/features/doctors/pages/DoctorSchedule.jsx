@@ -35,7 +35,7 @@ const DoctorSchedule = () => {
 
   useEffect(() => {
     api.get("/appointments/my")
-      .then(r => setAppointments(Array.isArray(r.data) ? r.data : []))
+      .then(r => setAppointments(Array.isArray(r.data?.data) ? r.data.data : Array.isArray(r.data) ? r.data : []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);

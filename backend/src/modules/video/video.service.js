@@ -3,45 +3,44 @@ const Appointment = require("../appointments/appointment.model");
 const Doctor = require("../doctors/doctor.model");
 
 /**
- * Create a video room for a confirmed appointment.
- * The roomId is persisted on the Appointment document so the Socket.io
- * join-room handler can verify that the connecting user is a legitimate
- * participant.
- *
- * If the caller supplies ?appointmentId in the query / body, we associate
- * the room with that appointment. Otherwise we create an anonymous room
- * (legacy behaviour — still accepted, but join-room auth will require admin role).
+ * Get (or create once) the video room for an appointment.
+ * Patient and doctor both call this and always receive the SAME roomId.
  */
 async function createRoom(user, appointmentId) {
-  const roomId = crypto.randomUUID();
-  const token  = crypto.randomBytes(24).toString("hex");
-
-  if (appointmentId) {
-    // Resolve the doctorId for doctor callers
-    let query;
-    if (user.role === "doctor") {
-      const doc = await Doctor.findOne({ userId: user.id }).select("_id").lean();
-      query = doc
-        ? { _id: appointmentId, $or: [{ patientId: user.id }, { doctorId: doc._id }] }
-        : { _id: appointmentId, patientId: user.id };
-    } else {
-      query = { _id: appointmentId, patientId: user.id };
-    }
-
-    const appt = await Appointment.findOneAndUpdate(
-      query,
-      { roomId },
-      { new: true }
-    );
-
-    if (!appt) {
-      const err = new Error("Appointment not found or you are not a participant");
-      err.status = 404;
-      throw err;
-    }
+  if (!appointmentId) {
+    const err = new Error("appointmentId required");
+    err.status = 400;
+    throw err;
   }
 
-  return { roomId, token };
+  let query;
+  if (user.role === "doctor") {
+    const doc = await Doctor.findOne({ userId: user.id }).select("_id").lean();
+    query = { _id: appointmentId, doctorId: doc?._id };
+  } else {
+    query = { _id: appointmentId, patientId: user.id };
+  }
+
+  const appt = await Appointment.findOne(query).select("roomId").lean();
+  if (!appt) {
+    const err = new Error("Appointment not found or you are not a participant");
+    err.status = 404;
+    throw err;
+  }
+  if (appt.roomId) return { roomId: appt.roomId };
+
+  // Atomic: only set roomId if nobody else set it in the meantime
+  const updated = await Appointment.findOneAndUpdate(
+    { _id: appointmentId, roomId: null },
+    { roomId: crypto.randomUUID() },
+    { new: true }
+  ).select("roomId").lean();
+
+  if (updated) return { roomId: updated.roomId };
+
+  // Lost the race: the other user created it first, so read theirs
+  const existing = await Appointment.findById(appointmentId).select("roomId").lean();
+  return { roomId: existing.roomId };
 }
 
 function joinRoom(roomId) {

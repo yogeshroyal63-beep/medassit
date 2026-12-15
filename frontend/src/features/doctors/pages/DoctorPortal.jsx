@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../../../shared/utils/api";
 import { useAuth } from "../../../shared/hooks/useAuth";
 import { formatDate } from "../../../shared/utils/helpers";
 import toast from "react-hot-toast";
-import { Users, Calendar, Clock, TrendingUp, ChevronLeft, ChevronRight } from "lucide-react";
+import { Users, Calendar, Clock, TrendingUp, ChevronLeft, ChevronRight, Video } from "lucide-react";
 
 const APPOINTMENTS_PER_PAGE = 6;
 
@@ -35,6 +36,7 @@ const STATUS_CLASS = {
 
 const DoctorPortal = () => {
   const { user }                          = useAuth();
+  const navigate                          = useNavigate();
   const [doctorFee, setDoctorFee]         = useState(500);
   const [stats, setStats]                 = useState(null);
   const [appointments, setAppointments]   = useState([]);
@@ -193,6 +195,20 @@ const DoctorPortal = () => {
                     {a.status}
                   </span>
                 </div>
+                {a.type === "video" && a.status === "confirmed" && (
+                  <button
+                    onClick={() => navigate(`/doctor/video-consultation?appointmentId=${a._id}`)}
+                    aria-label="Join video call"
+                    style={{
+                      padding: "4px 10px", borderRadius: "7px", border: "none",
+                      fontSize: "11.5px", fontWeight: 700, cursor: "pointer",
+                      background: "#059669", color: "#fff",
+                      display: "inline-flex", alignItems: "center", gap: "5px",
+                    }}
+                  >
+                    <Video size={12} /> Join call
+                  </button>
+                )}
                 {actions.length > 0 && (
                   <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexShrink: 0 }}>
                     {actions.map(action => (

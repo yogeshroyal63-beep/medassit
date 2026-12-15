@@ -1,5 +1,6 @@
 import { formatDate } from "../../../shared/utils/helpers";
-import { Calendar } from "lucide-react";
+import { Calendar, Video } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const STATUS_CLASS = {
   pending:   "badge-amber",
@@ -10,6 +11,8 @@ const STATUS_CLASS = {
 
 const AppointmentCard = ({ appointment, onCancel }) => {
   const a = appointment;
+  const navigate = useNavigate();
+  const canJoinVideo = a.type === "video" && a.status === "confirmed";
   const badgeClass = STATUS_CLASS[a.status] || "badge-slate";
 
   return (
@@ -43,6 +46,15 @@ const AppointmentCard = ({ appointment, onCancel }) => {
         <span className={`badge ${badgeClass}`} style={{ textTransform: "capitalize" }}>
           {a.status}
         </span>
+        {canJoinVideo && (
+          <button
+            onClick={() => navigate(`/patient/video-consultation?appointmentId=${a._id}`)}
+            className="btn-primary"
+            style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px", fontSize: "12px" }}
+          >
+            <Video size={14} /> Join call
+          </button>
+        )}
         {onCancel && a.status === "pending" && (
           <button
             onClick={() => onCancel(a._id)}
